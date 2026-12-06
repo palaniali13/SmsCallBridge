@@ -554,6 +554,13 @@ private fun Dashboard() {
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
                     modifier = Modifier.fillMaxWidth()
                 )
+                OutlinedButton(
+                    onClick = { detectChat() },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = busy.isEmpty()
+                ) {
+                    Text("Auto-detect Chat ID")
+                }
                 Row(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -578,13 +585,6 @@ private fun Dashboard() {
                     ) {
                         Text("Test")
                     }
-                }
-                OutlinedButton(
-                    onClick = { detectChat() },
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = busy.isEmpty()
-                ) {
-                    Text("Auto-detect Chat ID")
                 }
             }
 
