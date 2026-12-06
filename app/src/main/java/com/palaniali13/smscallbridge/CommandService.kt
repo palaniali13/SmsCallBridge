@@ -78,6 +78,12 @@ class CommandService : Service() {
                     flushPendingSms(api, config)
 
                     val result = api.getUpdates(config.lastUpdateId + 1)
+                    if (Config(this@CommandService).botToken != token) {
+                        // Token changed while this long poll was running; do not
+                        // consume update IDs that belong to the old bot.
+                        delay(1_000)
+                        continue
+                    }
                     if (!result.ok) {
                         if (result.description.contains("webhook", ignoreCase = true)) {
                             api.deleteWebhook()

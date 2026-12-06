@@ -50,6 +50,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -82,6 +83,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        NotificationHelper.ensureChannel(this)
 
         val config = Config(this)
         if (config.isConfigured && config.serviceEnabled && !CommandService.isRunning) {
@@ -132,8 +135,8 @@ private fun Dashboard() {
     val config = remember { Config(context) }
     val scope = rememberCoroutineScope()
 
-    var token by remember { mutableStateOf(config.botToken) }
-    var chatId by remember { mutableStateOf(config.chatId) }
+    var token by rememberSaveable { mutableStateOf(config.botToken) }
+    var chatId by rememberSaveable { mutableStateOf(config.chatId) }
     var showToken by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf("") }
     var message by remember {
@@ -248,7 +251,12 @@ private fun Dashboard() {
 
     fun detectChat() {
         if (busy.isNotEmpty()) return
-        if (!saveConfig()) return
+        val trimmedToken = token.trim()
+        if (trimmedToken.isBlank() || !trimmedToken.contains(":")) {
+            message = "Pehle BotFather ka bot token enter karein."
+            return
+        }
+        config.botToken = trimmedToken
         busy = "Detect chat ID"
         scope.launch {
             val result = try {

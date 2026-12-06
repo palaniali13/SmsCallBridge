@@ -39,21 +39,33 @@ object CallLogStore {
 
     fun read(context: Context, limit: Int = 50_000): List<CallItem> {
         val items = ArrayList<CallItem>()
-        val projection = arrayOf(
+        val baseProjection = arrayOf(
             CallLog.Calls.NUMBER,
             CallLog.Calls.CACHED_NAME,
             CallLog.Calls.TYPE,
             CallLog.Calls.DURATION,
-            CallLog.Calls.DATE,
-            CallLog.Calls.PHONE_ACCOUNT_ID
+            CallLog.Calls.DATE
         )
-        val cursor = context.contentResolver.query(
-            CallLog.Calls.CONTENT_URI,
-            projection,
-            null,
-            null,
-            CallLog.Calls.DATE + " DESC"
-        ) ?: return items
+        val fullProjection = baseProjection + CallLog.Calls.PHONE_ACCOUNT_ID
+        val sortOrder = CallLog.Calls.DATE + " DESC"
+        val cursor = try {
+            context.contentResolver.query(
+                CallLog.Calls.CONTENT_URI,
+                fullProjection,
+                null,
+                null,
+                sortOrder
+            )
+        } catch (_: Exception) {
+            // Some OEM call-log providers reject PHONE_ACCOUNT_ID.
+            context.contentResolver.query(
+                CallLog.Calls.CONTENT_URI,
+                baseProjection,
+                null,
+                null,
+                sortOrder
+            )
+        } ?: return items
 
         cursor.use { c ->
             val numberIndex = c.getColumnIndex(CallLog.Calls.NUMBER)
