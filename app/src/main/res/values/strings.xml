@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SMS Call Bridge</string>
+    <string name="notification_channel_name">Bridge Service</string>
+    <string name="notification_channel_description">Keeps SMS forwarding and Telegram commands running</string>
+</resources>
