@@ -41,4 +41,4 @@ Android app that forwards SMS and call history from your second phone to your ow
 
 ## Build
 
-GitHub Actions builds a debug APK on every push. The APK is available in the workflow run artifacts.
+GitHub Actions builds a signed release APK on every push. The signing key is stored in the repository's Actions secrets, so future updates can be installed over the existing app without uninstalling it. The APK is available in the workflow run artifacts.

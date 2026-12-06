@@ -22,13 +22,6 @@ data class ChatDetectResult(val chatId: String?, val title: String?, val error: 
 
 class TelegramApi(private val token: String) {
 
-    private val client = OkHttpClient.Builder()
-        .connectTimeout(20, TimeUnit.SECONDS)
-        .readTimeout(70, TimeUnit.SECONDS)
-        .writeTimeout(90, TimeUnit.SECONDS)
-        .retryOnConnectionFailure(true)
-        .build()
-
     private fun apiUrl(method: String): String = "https://api.telegram.org/bot$token/$method"
 
     private fun execute(method: String, request: Request): TgResult {
@@ -146,5 +139,14 @@ class TelegramApi(private val token: String) {
             null,
             "No recent message found. Telegram me apne bot ko /start bhejein, phir Detect Chat ID dabayein."
         )
+    }
+
+    companion object {
+        private val client: OkHttpClient = OkHttpClient.Builder()
+            .connectTimeout(20, TimeUnit.SECONDS)
+            .readTimeout(70, TimeUnit.SECONDS)
+            .writeTimeout(90, TimeUnit.SECONDS)
+            .retryOnConnectionFailure(true)
+            .build()
     }
 }
