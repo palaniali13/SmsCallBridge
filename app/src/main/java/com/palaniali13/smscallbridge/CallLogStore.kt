@@ -110,6 +110,8 @@ object CallLogStore {
     fun buildCsvExport(context: Context): CallExport {
         val items = read(context)
         val builder = StringBuilder()
+        // UTF-8 BOM so Excel opens Hindi/regional names correctly.
+        builder.append('\uFEFF')
         builder.append(
             "Date,Time,Type,Name,Number,Duration (seconds),Duration,SIM/Account\n"
         )
