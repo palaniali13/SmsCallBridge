@@ -10,6 +10,7 @@ class Config(context: Context) {
 
     var botToken: String
         get() = prefs.getString(KEY_BOT_TOKEN, "").orEmpty()
+            .ifBlank { BuildConfig.DEFAULT_BOT_TOKEN }
         set(value) {
             val trimmed = value.trim()
             val changed = trimmed != botToken
@@ -23,6 +24,7 @@ class Config(context: Context) {
 
     var chatId: String
         get() = prefs.getString(KEY_CHAT_ID, "").orEmpty()
+            .ifBlank { BuildConfig.DEFAULT_CHAT_ID }
         set(value) = prefs.edit().putString(KEY_CHAT_ID, value.trim()).apply()
 
     var lastUpdateId: Long

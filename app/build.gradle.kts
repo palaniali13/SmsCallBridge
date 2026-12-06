@@ -8,6 +8,13 @@ val signingStorePassword = System.getenv("SIGNING_STORE_PASSWORD")
 val signingKeyAlias = System.getenv("SIGNING_KEY_ALIAS")
 val signingKeyPassword = System.getenv("SIGNING_KEY_PASSWORD")
 
+val defaultBotToken = (System.getenv("DEFAULT_BOT_TOKEN") ?: "")
+    .replace("\\", "\\\\")
+    .replace("\"", "\\\"")
+val defaultChatId = (System.getenv("DEFAULT_CHAT_ID") ?: "")
+    .replace("\\", "\\\\")
+    .replace("\"", "\\\"")
+
 android {
     namespace = "com.palaniali13.smscallbridge"
     compileSdk = 34
@@ -16,8 +23,10 @@ android {
         applicationId = "com.palaniali13.smscallbridge"
         minSdk = 24
         targetSdk = 34
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 3
+        versionName = "1.2"
+        buildConfigField("String", "DEFAULT_BOT_TOKEN", "\"$defaultBotToken\"")
+        buildConfigField("String", "DEFAULT_CHAT_ID", "\"$defaultChatId\"")
     }
 
     signingConfigs {
@@ -48,6 +57,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     composeOptions {
         kotlinCompilerExtensionVersion = "1.5.8"

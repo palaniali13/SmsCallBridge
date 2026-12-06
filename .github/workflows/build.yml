@@ -34,6 +34,9 @@ jobs:
         } >> "$GITHUB_ENV"
 
     - name: Build with Gradle
+      env:
+        DEFAULT_BOT_TOKEN: ${{ secrets.DEFAULT_BOT_TOKEN }}
+        DEFAULT_CHAT_ID: ${{ secrets.DEFAULT_CHAT_ID }}
       run: ./gradlew assembleRelease --no-daemon
 
     - name: Verify APK signature
@@ -44,5 +47,5 @@ jobs:
     - name: Upload APK
       uses: actions/upload-artifact@v4
       with:
-        name: SmsCallBridge-release
+        name: SmsCallBridge2-release
         path: app/build/outputs/apk/release/app-release.apk
