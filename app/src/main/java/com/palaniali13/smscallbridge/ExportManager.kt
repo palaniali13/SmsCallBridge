@@ -8,35 +8,46 @@ import java.util.Locale
 object ExportManager {
 
     fun sendSms(context: Context, api: TelegramApi, chatId: String): TgResult {
-        val (content, count) = SmsStore.buildTextExport(context)
-        if (count == 0) {
-            return api.sendMessage(chatId, "Is device par koi SMS nahi mila.")
+        return try {
+            val (content, count) = SmsStore.buildTextExport(context)
+            if (count == 0) {
+                api.sendMessage(chatId, "Is device par koi SMS nahi mila.")
+            } else {
+                val filename = "sms_export_${fileStamp()}.txt"
+                api.sendDocument(
+                    chatId = chatId,
+                    filename = filename,
+                    content = content,
+                    caption = "SMS export: $count messages",
+                    mime = "text/plain; charset=utf-8"
+                )
+            }
+        } catch (e: Exception) {
+            TgResult(false, e.message ?: e.javaClass.simpleName)
         }
-        val filename = "sms_export_${fileStamp()}.txt"
-        return api.sendDocument(
-            chatId = chatId,
-            filename = filename,
-            content = content,
-            caption = "SMS export: $count messages",
-            mime = "text/plain; charset=utf-8"
-        )
     }
 
     fun sendCalls(context: Context, api: TelegramApi, chatId: String): TgResult {
-        val export = CallLogStore.buildCsvExport(context)
-        if (export.count == 0) {
-            return api.sendMessage(chatId, "Is device par koi call history nahi mili.")
+        return try {
+            val export = CallLogStore.buildCsvExport(context)
+            if (export.count == 0) {
+                api.sendMessage(chatId, "Is device par koi call history nahi mili.")
+            } else {
+                val filename = "call_history_${fileStamp()}.csv"
+                val caption = "Call history: ${export.count} calls " +
+                    "(${export.incoming} incoming, ${export.outgoing} outgoing, " +
+                    "${export.missed} missed)"
+                api.sendDocument(
+                    chatId = chatId,
+                    filename = filename,
+                    content = export.content,
+                    caption = caption,
+                    mime = "text/csv; charset=utf-8"
+                )
+            }
+        } catch (e: Exception) {
+            TgResult(false, e.message ?: e.javaClass.simpleName)
         }
-        val filename = "call_history_${fileStamp()}.csv"
-        val caption = "Call history: ${export.count} calls " +
-            "(${export.incoming} incoming, ${export.outgoing} outgoing, ${export.missed} missed)"
-        return api.sendDocument(
-            chatId = chatId,
-            filename = filename,
-            content = export.content,
-            caption = caption,
-            mime = "text/csv; charset=utf-8"
-        )
     }
 
     private fun fileStamp(): String =

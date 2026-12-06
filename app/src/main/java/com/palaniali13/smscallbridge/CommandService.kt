@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -64,40 +65,53 @@ class CommandService : Service() {
         pollingJob = scope.launch {
             var lastError = ""
             while (isActive) {
-                val config = Config(this@CommandService)
-                val token = config.botToken
-                val chatId = config.chatId
-                if (token.isBlank() || chatId.isBlank()) {
+                try {
+                    val config = Config(this@CommandService)
+                    val token = config.botToken
+                    val chatId = config.chatId
+                    if (token.isBlank() || chatId.isBlank()) {
+                        delay(15_000)
+                        continue
+                    }
+                    val api = TelegramApi(token)
+
+                    flushPendingSms(api, config)
+
+                    val result = api.getUpdates(config.lastUpdateId + 1)
+                    if (!result.ok) {
+                        if (result.description.contains("webhook", ignoreCase = true)) {
+                            api.deleteWebhook()
+                        }
+                        if (result.description != lastError) {
+                            lastError = result.description
+                            updateNotification("Connection issue: ${result.description.take(120)}")
+                        }
+                        delay(15_000)
+                        continue
+                    }
+                    lastError = ""
+
+                    for (update in result.updates) {
+                        try {
+                            handleUpdate(update, api, config)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            config.lastStatus = "Command failed: ${e.message}"
+                        }
+                        val updateId = update.optLong("update_id", 0L)
+                        if (updateId > config.lastUpdateId) {
+                            config.lastUpdateId = updateId
+                        }
+                    }
+                    if (result.updates.isNotEmpty()) {
+                        delay(500)
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    updateNotification("Service error: ${e.message?.take(100)}")
                     delay(15_000)
-                    continue
-                }
-                val api = TelegramApi(token)
-
-                flushPendingSms(api, config)
-
-                val result = api.getUpdates(config.lastUpdateId + 1)
-                if (!result.ok) {
-                    if (result.description.contains("webhook", ignoreCase = true)) {
-                        api.deleteWebhook()
-                    }
-                    if (result.description != lastError) {
-                        lastError = result.description
-                        updateNotification("Connection issue: ${result.description.take(120)}")
-                    }
-                    delay(15_000)
-                    continue
-                }
-                lastError = ""
-
-                for (update in result.updates) {
-                    handleUpdate(update, api, config)
-                    val updateId = update.optLong("update_id", 0L)
-                    if (updateId > config.lastUpdateId) {
-                        config.lastUpdateId = updateId
-                    }
-                }
-                if (result.updates.isNotEmpty()) {
-                    delay(500)
                 }
             }
         }
