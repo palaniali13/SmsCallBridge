@@ -35,6 +35,10 @@ class Config(context: Context) {
         get() = prefs.getBoolean(KEY_SERVICE_ENABLED, false)
         set(value) = prefs.edit().putBoolean(KEY_SERVICE_ENABLED, value).apply()
 
+    var autoStartDone: Boolean
+        get() = prefs.getBoolean(KEY_AUTO_START_DONE, false)
+        set(value) = prefs.edit().putBoolean(KEY_AUTO_START_DONE, value).apply()
+
     var lastStatus: String
         get() = prefs.getString(KEY_LAST_STATUS, "").orEmpty()
         set(value) = prefs.edit().putString(KEY_LAST_STATUS, value).apply()
@@ -48,6 +52,7 @@ class Config(context: Context) {
         private const val KEY_CHAT_ID = "chat_id"
         private const val KEY_LAST_UPDATE_ID = "last_update_id"
         private const val KEY_SERVICE_ENABLED = "service_enabled"
+        private const val KEY_AUTO_START_DONE = "auto_start_done"
         private const val KEY_LAST_STATUS = "last_status"
     }
 }

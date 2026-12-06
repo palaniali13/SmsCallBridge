@@ -193,6 +193,29 @@ class CommandService : Service() {
                 }
             }
 
+            "/hide" -> {
+                val hidden = LauncherVisibility.setVisible(this, false)
+                val reply = if (hidden) {
+                    "App icon launcher se hide ho gaya.\n" +
+                        "Unhide: /show ya dialer me *#*#4433#*#*"
+                } else {
+                    "App icon hide nahi hua. Dobara try karein."
+                }
+                api.sendMessage(incomingChatId, reply)
+                config.lastStatus = if (hidden) "App icon hidden" else "Hide failed"
+            }
+
+            "/show" -> {
+                val shown = LauncherVisibility.setVisible(this, true)
+                val reply = if (shown) {
+                    "App icon wapas visible ho gaya."
+                } else {
+                    "App icon show nahi hua. Settings → Apps se app kholein."
+                }
+                api.sendMessage(incomingChatId, reply)
+                config.lastStatus = if (shown) "App icon visible" else "Show failed"
+            }
+
             "/status" -> {
                 val status = statusText()
                 api.sendMessage(incomingChatId, status)
@@ -230,6 +253,9 @@ class CommandService : Service() {
             append("Battery optimization: ")
                 .append(if (batteryIgnored) "Disabled (good)" else "Enabled (may delay)")
                 .append("\n")
+            append("Launcher icon: ")
+                .append(if (LauncherVisibility.isVisible(this@CommandService)) "Visible" else "Hidden")
+                .append("\n")
             append("Chat ID: ").append(config.chatId).append("\n")
             append("Device: ").append(Build.MANUFACTURER).append(" ").append(Build.MODEL).append("\n")
             append("Checked: ").append(SmsStore.formatDate(System.currentTimeMillis()))
@@ -242,6 +268,8 @@ class CommandService : Service() {
         append("/calls - Call history CSV file me\n")
         append("         (incoming, outgoing, missed + duration + date/time)\n")
         append("/status - Service aur permission status\n")
+        append("/hide - App icon launcher se hide karein\n")
+        append("/show - App icon wapas visible karein\n")
         append("/help - Yeh command list\n\n")
         append("Naye SMS automatically forward hote hain.\n")
         append("Sirf is configured chat se commands chal sakte hain.")

@@ -1,6 +1,7 @@
 package com.palaniali13.smscallbridge
 
 import android.Manifest
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -9,6 +10,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -35,6 +37,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
@@ -150,11 +153,15 @@ private fun Dashboard() {
     var serviceOn by remember { mutableStateOf(CommandService.isRunning) }
     var batteryRestricted by remember { mutableStateOf(isBatteryOptimized(context)) }
     var lastSeenStatus by remember { mutableStateOf(config.lastStatus) }
+    var launcherVisible by remember { mutableStateOf(LauncherVisibility.isVisible(context)) }
+    var showHideDialog by remember { mutableStateOf(false) }
+    var autoPermissionRequested by rememberSaveable { mutableStateOf(false) }
 
     val resumeTick = MainActivity.resumeTick
     LaunchedEffect(resumeTick) {
         serviceOn = CommandService.isRunning
         batteryRestricted = isBatteryOptimized(context)
+        launcherVisible = LauncherVisibility.isVisible(context)
         permVersion++
     }
 
@@ -163,6 +170,7 @@ private fun Dashboard() {
             delay(2500)
             serviceOn = CommandService.isRunning
             batteryRestricted = isBatteryOptimized(context)
+            launcherVisible = LauncherVisibility.isVisible(context)
             val latest = config.lastStatus
             if (latest.isNotBlank() && latest != lastSeenStatus) {
                 lastSeenStatus = latest
@@ -222,6 +230,18 @@ private fun Dashboard() {
         permissionLauncher.launch(permissions.toTypedArray())
     }
 
+    // Android does not allow auto-granting runtime permissions. This asks for
+    // all of them as soon as the app is opened for the first time.
+    LaunchedEffect(Unit) {
+        if (!autoPermissionRequested) {
+            autoPermissionRequested = true
+            if (!smsGranted || !callGranted || !notificationsGranted) {
+                delay(600)
+                requestPermissions()
+            }
+        }
+    }
+
     fun toggleService() {
         if (busy.isNotEmpty()) return
         if (!serviceOn) {
@@ -246,6 +266,29 @@ private fun Dashboard() {
             config.serviceEnabled = false
             serviceOn = false
             message = "Service band kar di gayi."
+        }
+    }
+
+    // First run: once SMS + call-log permissions are granted, start the service
+    // automatically so the user only has to tap Allow in the system dialogs.
+    LaunchedEffect(smsGranted, callGranted) {
+        if (serviceOn) {
+            config.autoStartDone = true
+            return@LaunchedEffect
+        }
+        if (!config.autoStartDone && smsGranted && callGranted && config.isConfigured) {
+            try {
+                ContextCompat.startForegroundService(
+                    context,
+                    Intent(context, CommandService::class.java)
+                )
+                config.serviceEnabled = true
+                config.autoStartDone = true
+                serviceOn = true
+                message = "Permissions granted. Service auto-start ho gayi."
+            } catch (e: Exception) {
+                message = "Service auto-start nahi hui: ${e.message}. Start Service dabao."
+            }
         }
     }
 
@@ -491,6 +534,11 @@ private fun Dashboard() {
                     if (batteryRestricted) "Optimized" else "Unrestricted",
                     !batteryRestricted
                 )
+                StatusRow(
+                    "App icon",
+                    if (launcherVisible) "Visible" else "Hidden",
+                    launcherVisible
+                )
             }
 
             Column(
@@ -649,6 +697,57 @@ private fun Dashboard() {
             }
 
             SectionCard(
+                "App Visibility",
+                "Launcher se app icon hide karein. Background service aur SMS forwarding chalti rahegi."
+            ) {
+                if (launcherVisible) {
+                    OutlinedButton(
+                        onClick = {
+                            when {
+                                !serviceOn -> {
+                                    message = "Pehle Start Service karein, phir icon hide karein."
+                                }
+                                !notificationsGranted -> {
+                                    message = "Pehle notification permission allow karein, phir hide karein."
+                                }
+                                else -> showHideDialog = true
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Hide App Icon")
+                    }
+                } else {
+                    Button(
+                        onClick = {
+                            val shown = LauncherVisibility.setVisible(context, true)
+                            if (shown) {
+                                launcherVisible = true
+                                message = "App icon wapas visible hai."
+                            } else {
+                                message = "App icon show nahi hua. Settings se app kholein."
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFF047857),
+                            contentColor = Color.White
+                        )
+                    ) {
+                        Text("Show App Icon", fontWeight = FontWeight.SemiBold)
+                    }
+                }
+                Text(
+                    "Unhide: Telegram /show ya dialer me *#*#4433#*#*. " +
+                        "Notification par tap karke bhi app khol sakte hain. " +
+                        "Settings → Apps me app dikhti rahegi.",
+                    color = Muted,
+                    fontSize = 10.sp,
+                    lineHeight = 14.sp
+                )
+            }
+
+            SectionCard(
                 "Manual Export",
                 "Telegram par document file bhejne ke liye:"
             ) {
@@ -676,6 +775,8 @@ private fun Dashboard() {
                 CommandRow("/sms", "Saare SMS ek TXT file me")
                 CommandRow("/calls", "Incoming, outgoing, missed calls CSV me")
                 CommandRow("/status", "Service aur permission status")
+                CommandRow("/hide", "App icon launcher se hide karein")
+                CommandRow("/show", "App icon wapas visible karein")
                 CommandRow("/help", "Command list")
             }
 
@@ -688,6 +789,50 @@ private fun Dashboard() {
             )
             Spacer(Modifier.height(8.dp))
         }
+    }
+
+    if (showHideDialog) {
+        AlertDialog(
+            onDismissRequest = { showHideDialog = false },
+            title = { Text("App icon hide karein?") },
+            text = {
+                Text(
+                    "Launcher se icon gayab ho jayega. App background me chalti rahegi " +
+                        "aur SMS forward karti rahegi.\n\n" +
+                        "Unhide karne ke liye:\n" +
+                        "• Telegram par /show bhejein\n" +
+                        "• Dialer me *#*#4433#*#* dial karein\n" +
+                        "• Notification par tap karke app kholen, phir 'Show App Icon' dabayein.\n\n" +
+                        "Settings → Apps me app dikhti rahegi."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showHideDialog = false
+                        val hidden = LauncherVisibility.setVisible(context, false)
+                        if (hidden) {
+                            launcherVisible = false
+                            Toast.makeText(
+                                context,
+                                "App icon hide ho gaya. Unhide: /show ya *#*#4433#*#*",
+                                Toast.LENGTH_LONG
+                            ).show()
+                            (context as? Activity)?.finish()
+                        } else {
+                            message = "App icon hide nahi hua. Dobara try karein."
+                        }
+                    }
+                ) {
+                    Text("Hide", color = Bad)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showHideDialog = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 }
 
