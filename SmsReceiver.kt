@@ -59,7 +59,10 @@ class SmsReceiver : BroadcastReceiver() {
                 chunk
             }
         }
-        val queuedItems = payloads.map { JSONObject().put("text", it).toString() }
+        val queuedAt = System.currentTimeMillis()
+        val queuedItems = payloads.map {
+            JSONObject().put("text", it).put("ts", queuedAt).toString()
+        }
 
         val pendingResult = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {

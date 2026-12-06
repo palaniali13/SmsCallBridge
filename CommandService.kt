@@ -106,13 +106,20 @@ class CommandService : Service() {
     private fun flushPendingSms(api: TelegramApi, config: Config) {
         val pending = PendingQueue.all(this)
         for (payload in pending) {
-            val text = try {
-                JSONObject(payload).optString("text", "")
+            val item = try {
+                JSONObject(payload)
             } catch (_: Exception) {
-                ""
+                null
             }
+            val text = item?.optString("text", "").orEmpty()
+            val queuedAt = item?.optLong("ts", 0L) ?: 0L
             if (text.isBlank()) {
                 PendingQueue.remove(this, payload)
+                continue
+            }
+            // The receiver sends new SMS immediately; give it 20s before retrying
+            // from the service so the same SMS is not sent twice.
+            if (queuedAt > 0L && System.currentTimeMillis() - queuedAt < 20_000L) {
                 continue
             }
             val result = api.sendMessage(config.chatId, text)
