@@ -10,7 +10,16 @@ class Config(context: Context) {
 
     var botToken: String
         get() = prefs.getString(KEY_BOT_TOKEN, "").orEmpty()
-        set(value) = prefs.edit().putString(KEY_BOT_TOKEN, value.trim()).apply()
+        set(value) {
+            val trimmed = value.trim()
+            val changed = trimmed != botToken
+            val editor = prefs.edit().putString(KEY_BOT_TOKEN, trimmed)
+            if (changed) {
+                // Update IDs belong to the bot; a new bot starts from a clean offset.
+                editor.putLong(KEY_LAST_UPDATE_ID, 0L)
+            }
+            editor.apply()
+        }
 
     var chatId: String
         get() = prefs.getString(KEY_CHAT_ID, "").orEmpty()

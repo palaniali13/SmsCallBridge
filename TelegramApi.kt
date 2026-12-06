@@ -145,7 +145,7 @@ class TelegramApi(private val token: String) {
         private val client: OkHttpClient = OkHttpClient.Builder()
             .connectTimeout(20, TimeUnit.SECONDS)
             .readTimeout(70, TimeUnit.SECONDS)
-            .writeTimeout(90, TimeUnit.SECONDS)
+            .writeTimeout(180, TimeUnit.SECONDS)
             .retryOnConnectionFailure(true)
             .build()
     }
