@@ -25,7 +25,8 @@ class SmsReceiver : BroadcastReceiver() {
         val sender = messages.firstOrNull()?.originatingAddress ?: "Unknown"
         val body = messages.joinToString(separator = "") { it.messageBody ?: "" }
         if (body.isBlank()) return
-        val timestamp = messages.firstOrNull()?.timestampMillis ?: System.currentTimeMillis()
+        val timestamp = messages.firstOrNull()?.timestampMillis
+            ?.takeIf { it > 0L } ?: System.currentTimeMillis()
 
         if (isDuplicate(context, sender, timestamp, body)) return
 
@@ -66,12 +67,12 @@ class SmsReceiver : BroadcastReceiver() {
 
         val pendingResult = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-            // Persist before sending so an offline phone or killed process never loses the SMS.
-            for (item in queuedItems) {
-                PendingQueue.add(context, item)
-            }
-
             try {
+                // Persist before sending so an offline phone or killed process never loses the SMS.
+                for (item in queuedItems) {
+                    PendingQueue.add(context, item)
+                }
+
                 val api = TelegramApi(config.botToken)
                 var lastResult = TgResult(true, "OK")
                 var delivered = 0

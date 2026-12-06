@@ -198,6 +198,10 @@ private fun Dashboard() {
             message = "Bot token galat lag raha hai. BotFather se poora token copy karein."
             return false
         }
+        if (trimmedChatId.toLongOrNull() == null) {
+            message = "Chat ID numeric hona chahiye (jaise 123456789). Auto-detect use karein."
+            return false
+        }
         config.botToken = trimmedToken
         config.chatId = trimmedChatId
         return true
