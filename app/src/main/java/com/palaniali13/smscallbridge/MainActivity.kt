@@ -277,6 +277,8 @@ private fun Dashboard() {
             return@LaunchedEffect
         }
         if (!config.autoStartDone && smsGranted && callGranted && config.isConfigured) {
+            // Let the permission dialog close and the activity resume first.
+            delay(700)
             try {
                 ContextCompat.startForegroundService(
                     context,
@@ -706,9 +708,11 @@ private fun Dashboard() {
                             when {
                                 !serviceOn -> {
                                     message = "Pehle Start Service karein, phir icon hide karein."
+                                    Toast.makeText(context, message, Toast.LENGTH_LONG).show()
                                 }
                                 !notificationsGranted -> {
                                     message = "Pehle notification permission allow karein, phir hide karein."
+                                    Toast.makeText(context, message, Toast.LENGTH_LONG).show()
                                 }
                                 else -> showHideDialog = true
                             }
@@ -803,7 +807,9 @@ private fun Dashboard() {
                         "• Telegram par /show bhejein\n" +
                         "• Dialer me *#*#4433#*#* dial karein\n" +
                         "• Notification par tap karke app kholen, phir 'Show App Icon' dabayein.\n\n" +
-                        "Settings → Apps me app dikhti rahegi."
+                        "Launcher icon hide hota hai; Settings → Apps aur notification " +
+                        "drawer me app dikhti rahegi (Android requirement).\n\n" +
+                        "Service band karne se pehle 'Show App Icon' dabayein."
                 )
             },
             confirmButton = {
