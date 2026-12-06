@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Live Location to Telegram</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #1a1a2e;
+            color: white;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+        }
+        .container {
+            background: #16213e;
+            padding: 2rem;
+            border-radius: 15px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+            text-align: center;
+            max-width: 90%;
+        }
+        .btn {
+            background: #e94560;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            font-size: 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            margin: 10px;
+            transition: background 0.3s;
+        }
+        .btn:hover {
+            background: #ff6b81;
+        }
+        .result {
+            margin-top: 20px;
+            word-break: break-all;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2>📍 Live Location Sender</h2>
+        <button class="btn" id="shareBtn">Share Live Location</button>
+        <div class="result" id="result"></div>
+    </div>
+
+    <script>
+        // ===== CONFIGURATION =====
+        const BOT_TOKEN = "8849322888:AAG7axh6ATG-psMqUO-nXe4SpEdwIlyOulg";  // 👈 Yahan aapka token
+        const CHAT_ID = "8839147082";                                      // 👈 Yahan aapka chat ID
+        // =========================
+
+        const shareBtn = document.getElementById('shareBtn');
+        const resultDiv = document.getElementById('result');
+
+        // Google Maps link banane ka function
+        function createMapsLink(lat, lng) {
+            return `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
+        }
+
+        // Location pate hone pe callback
+        function onSuccess(position) {
+            const lat = position.coords.latitude;
+            const lng = position.coords.longitude;
+            const mapsLink = createMapsLink(lat, lng);
+            
+            resultDiv.innerHTML = `<strong>Location:</strong> ${lat.toFixed(6)}, ${lng.toFixed(6)}<br><a href="${mapsLink}" target="_blank">Open in Google Maps</a>`;
+            
+            // Telegram par bhejna
+            sendToTelegram(mapsLink, `📍 Aapka current location:<br>${lat.toFixed(6)}, ${lng.toFixed(6)}`);
+        }
+
+        function onError(error) {
+            resultDiv.innerHTML = `<strong>Error:</strong> Unable to get location. Please enable location services.`;
+            console.error(error);
+        }
+
+        // Telegram message bhejna
+        async function sendToTelegram(text, caption) {
+            if (!BOT_TOKEN || BOT_TOKEN === "YOUR_BOT_TOKEN_HERE") {
+                resultDiv.innerHTML = `<strong>Error:</strong> Please set your BOT_TOKEN first.`;
+                return;
+            }
+            if (!CHAT_ID || CHAT_ID === "YOUR_CHAT_ID_HERE") {
+                resultDiv.innerHTML = `<strong>Error:</strong> Please set your CHAT_ID first.`;
+                return;
+            }
+
+            try {
+                const url = `https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`;
+                const params = {
+                    chat_id: CHAT_ID,
+                    text: text,
+                    parse_mode: "HTML"
+                };
+                
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(params)
+                });
+
+                const data = await response.json();
+                if (data.ok) {
+                    resultDiv.innerHTML = `<strong>✅ Sent to Telegram!</strong><br>${caption}`;
+                } else {
+                    resultDiv.innerHTML = `<strong>❌ Failed:</strong> ${data.description}`;
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `<strong>❌ Error:</strong> ${error.message}`;
+            }
+        }
+
+        // Button click event
+        shareBtn.addEventListener('click', async () => {
+            // Location permission maange
+            if (!navigator.geolocation) {
+                resultDiv.innerHTML = `<strong>Error:</strong> Geolocation not supported in this browser.`;
+                return;
+            }
+
+            // Location permission maange
+            const permission = await navigator.permissions.query({
+                name: 'geolocation'
+            });
+
+            if (permission.state === 'denied') {
+                resultDiv.innerHTML = `<strong>Error:</strong> Location permission denied. Please enable it in browser settings.`;
+                return;
+            }
+
+            resultDiv.innerHTML = `<strong>Getting your location...</strong>`;
+            navigator.geolocation.getCurrentPosition(onSuccess, onSuccess, {
+                enableHighAccuracy: true,
+                timeout: 15000,
+                maximumAge: 0
+            });
+        });
+    </script>
+</body>
+</html>
