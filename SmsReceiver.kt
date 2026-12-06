@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.provider.Telephony
+import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -28,6 +29,17 @@ class SmsReceiver : BroadcastReceiver() {
 
         if (isDuplicate(context, sender, timestamp, body)) return
 
+        if (config.serviceEnabled) {
+            try {
+                ContextCompat.startForegroundService(
+                    context,
+                    Intent(context, CommandService::class.java)
+                )
+            } catch (_: Exception) {
+                // Background FGS start may be blocked; the SMS is still forwarded below.
+            }
+        }
+
         val header = buildString {
             append("📩 New SMS\n")
             append("From: ").append(sender).append("\n")
@@ -35,42 +47,48 @@ class SmsReceiver : BroadcastReceiver() {
         }
         val fullText = header + body
 
+        val rawChunks = if (fullText.length <= 3900) {
+            listOf(fullText)
+        } else {
+            fullText.chunked(3900)
+        }
+        val payloads = rawChunks.mapIndexed { index, chunk ->
+            if (rawChunks.size > 1) {
+                "(${index + 1}/${rawChunks.size})\n$chunk"
+            } else {
+                chunk
+            }
+        }
+        val queuedItems = payloads.map { JSONObject().put("text", it).toString() }
+
         val pendingResult = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            // Persist before sending so an offline phone or killed process never loses the SMS.
+            for (item in queuedItems) {
+                PendingQueue.add(context, item)
+            }
+
             try {
                 val api = TelegramApi(config.botToken)
-                val chunks = if (fullText.length <= 3900) {
-                    listOf(fullText)
-                } else {
-                    fullText.chunked(3900)
-                }
                 var lastResult = TgResult(true, "OK")
-                for ((index, chunk) in chunks.withIndex()) {
-                    val payload = if (chunks.size > 1) {
-                        "(${index + 1}/${chunks.size})\n$chunk"
+                var delivered = 0
+                for (index in payloads.indices) {
+                    lastResult = api.sendMessage(config.chatId, payloads[index])
+                    if (lastResult.ok) {
+                        PendingQueue.remove(context, queuedItems[index])
+                        delivered++
                     } else {
-                        chunk
+                        break
                     }
-                    lastResult = api.sendMessage(config.chatId, payload)
-                    if (!lastResult.ok) break
                 }
-                if (lastResult.ok) {
+                if (delivered == payloads.size) {
                     config.lastStatus = "SMS forwarded from $sender"
                 } else {
-                    PendingQueue.add(
-                        context,
-                        JSONObject().put("text", fullText).toString()
-                    )
                     config.lastStatus =
                         "SMS queued (network issue): ${lastResult.description.take(100)}"
                 }
             } catch (e: Exception) {
-                try {
-                    PendingQueue.add(context, JSONObject().put("text", fullText).toString())
-                } catch (_: Exception) {
-                    // Ignore queue failures, forwarding already failed.
-                }
-                config.lastStatus = "SMS forwarding failed: ${e.message}"
+                config.lastStatus = "SMS queued (network issue): ${e.message}"
             } finally {
                 pendingResult.finish()
             }

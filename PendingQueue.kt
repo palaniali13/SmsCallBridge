@@ -18,7 +18,7 @@ object PendingQueue {
             array.remove(0)
         }
         array.put(payload)
-        prefs.edit().putString(KEY_ITEMS, array.toString()).apply()
+        prefs.edit().putString(KEY_ITEMS, array.toString()).commit()
     }
 
     fun all(context: Context): List<String> = synchronized(lock) {
@@ -46,7 +46,7 @@ object PendingQueue {
             }
             if (item.isNotBlank()) remaining.put(item)
         }
-        prefs.edit().putString(KEY_ITEMS, remaining.toString()).apply()
+        prefs.edit().putString(KEY_ITEMS, remaining.toString()).commit()
     }
 
     private fun readArray(raw: String): JSONArray = try {

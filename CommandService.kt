@@ -77,6 +77,9 @@ class CommandService : Service() {
 
                 val result = api.getUpdates(config.lastUpdateId + 1)
                 if (!result.ok) {
+                    if (result.description.contains("webhook", ignoreCase = true)) {
+                        api.deleteWebhook()
+                    }
                     if (result.description != lastError) {
                         lastError = result.description
                         updateNotification("Connection issue: ${result.description.take(120)}")

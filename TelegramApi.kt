@@ -24,7 +24,7 @@ class TelegramApi(private val token: String) {
 
     private val client = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
-        .readTimeout(55, TimeUnit.SECONDS)
+        .readTimeout(70, TimeUnit.SECONDS)
         .writeTimeout(90, TimeUnit.SECONDS)
         .retryOnConnectionFailure(true)
         .build()
@@ -56,6 +56,9 @@ class TelegramApi(private val token: String) {
 
     fun getMe(): TgResult = execute("getMe", Request.Builder().url(apiUrl("getMe")).get().build())
 
+    fun deleteWebhook(): TgResult =
+        execute("deleteWebhook", Request.Builder().url(apiUrl("deleteWebhook")).get().build())
+
     fun sendMessage(chatId: String, text: String): TgResult {
         val body = FormBody.Builder()
             .add("chat_id", chatId)
@@ -85,7 +88,7 @@ class TelegramApi(private val token: String) {
         return execute("sendDocument", Request.Builder().url(apiUrl("sendDocument")).post(body).build())
     }
 
-    fun getUpdates(offset: Long, timeoutSeconds: Int = 25): UpdatesResult {
+    fun getUpdates(offset: Long, timeoutSeconds: Int = 50): UpdatesResult {
         val url = apiUrl("getUpdates") +
             "?offset=$offset&timeout=$timeoutSeconds&allowed_updates=%5B%22message%22%5D"
         return try {

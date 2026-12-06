@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -145,12 +146,26 @@ private fun Dashboard() {
     var permVersion by remember { mutableStateOf(0) }
     var serviceOn by remember { mutableStateOf(CommandService.isRunning) }
     var batteryRestricted by remember { mutableStateOf(isBatteryOptimized(context)) }
+    var lastSeenStatus by remember { mutableStateOf(config.lastStatus) }
 
     val resumeTick = MainActivity.resumeTick
     LaunchedEffect(resumeTick) {
         serviceOn = CommandService.isRunning
         batteryRestricted = isBatteryOptimized(context)
         permVersion++
+    }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(2500)
+            serviceOn = CommandService.isRunning
+            batteryRestricted = isBatteryOptimized(context)
+            val latest = config.lastStatus
+            if (latest.isNotBlank() && latest != lastSeenStatus) {
+                lastSeenStatus = latest
+                message = latest
+            }
+        }
     }
 
     val smsGranted = remember(permVersion) {
@@ -593,6 +608,12 @@ private fun Dashboard() {
                 ) {
                     Text("Notification settings")
                 }
+                Text(
+                    "Agar permission block ho jaye: App Info → 3-dot menu → Allow restricted settings, phir dobara try karein.",
+                    color = Muted,
+                    fontSize = 10.sp,
+                    lineHeight = 14.sp
+                )
             }
 
             SectionCard(
